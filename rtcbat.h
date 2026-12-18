@@ -22,3 +22,4 @@ void batPowerOff();              // the PMU turns every rail off (save the pet f
 // the short press is captured by the firmware (screen on/off)
 void pwrSetup();
 bool pwrShortPressed();  // poll in the loop
+bool pwrAvailable();     // the PMU answered, so PWR can be read (only PWR wakes a dark screen)

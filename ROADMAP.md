@@ -65,6 +65,7 @@ _Last updated: 17 December 2026, with playdates._
 | 42 | Back up, then install: the installer checks each backup is complete before it shows Install. Sprite uploads resume after a cut. Fixes from the fork review: timers safe when `millis()` wraps after 49.7 days, damaged sprite and thumbnail files can't freeze or crash the game, a harder `PUT`, taps outside a grid, and a LAN battle no longer drops a slow player (both balls need this version) | v1.27 |
 | 41 | Gym arenas from tubiana's fork: gym, Elite 4 and Champion fights in the leader's own arena (8 scenes). Each pile of poop takes 2 CLEAN per tick, not 4. A marked X at the top centre is the only way out of a game: taps elsewhere on the strip and swipes no longer quit | v1.26 |
 | 56 | Playdates: two balls side by side become one meadow (map, page 3). The Pokemon walk from one screen onto the other, greet each other and pass a toy ball; a minute together gives +15 joy and +5 bond once a day. ESP-NOW, no router; SWAP SIDES if they stand the other way | v1.70 |
+| 46g2 | Only PWR wakes a dark screen: turned off with PWR or by the screen timeout, a touch no longer lights it and the touch line no longer wakes the chip from light sleep (the alarm still does). Replaces the **Tap wake** switch, which is gone. A dim screen and the standby clock still brighten on a touch | funpack.99 |
 
 ## Next
 The order agreed from the fork review. Each phase still gets its own short plan.

@@ -178,6 +178,8 @@ void pwrSetup() {
   pmu.clearIrqStatus();
 }
 
+bool pwrAvailable() { return pmuOk; }
+
 bool pwrShortPressed() {
   if (!pmuOk) return false;
   i2cLock();

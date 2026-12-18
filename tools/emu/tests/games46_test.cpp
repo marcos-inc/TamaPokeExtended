@@ -552,26 +552,6 @@ static void clock24Tests() {
   clockOpen = false;
 }
 
-static void tapWakeTests() {
-  readyPet();
-  extern uint8_t gTapWake; extern bool screenOff;
-  clockOpen = true; settingsPage = 2;   // the brightness page
-  gTapWake = 1;
-  pumpMs(150);
-  clockTap(233, 300);
-  ck(gTapWake == 0, "the tap-wake pill switches it off");
-  { Preferences pr; pr.begin("tamapoke", true); ck(pr.getUChar("twk", 1) == 0, "and it is saved"); pr.end(); }
-  clockOpen = false;
-  screenOff = true; pumpMs(200);
-  g_touchX = 233; g_touchY = 233; g_touchDown = true; emuFireInterrupt(); pumpMs(120); g_touchDown = false; emuFireInterrupt(); pumpMs(120);
-  ck(screenOff, "with tap wake off, a touch does not wake the screen");
-  g_touchX = 233; g_touchY = 233; g_touchDown = true; emuFireInterrupt(); pumpMs(120); g_touchDown = false; emuFireInterrupt(); pumpMs(120);
-  ck(screenOff, "not even a second one");
-  gTapWake = 1;
-  g_touchX = 233; g_touchY = 233; g_touchDown = true; emuFireInterrupt(); pumpMs(120); g_touchDown = false; emuFireInterrupt(); pumpMs(120);
-  ck(!screenOff, "with tap wake on, a touch wakes it as before");
-}
-
 void rtcSetEpoch(uint32_t e);
 int uiSleepButton(int *cx, int *cy);
 static void moonRepro() {
@@ -860,7 +840,7 @@ static void carePaceTests() {
   gScreenTimeout = 0;
   clockOpen = false;
 
-  // the screen timeout on the real loop: battery only, a touch wakes it, a game or USB keeps it on
+  // the screen timeout on the real loop: battery only, only PWR wakes it, a game or USB keeps it on
   {
     extern bool g_emuUsb, gameOpen, menuOpen;
     readyPet(); screenOff = false; menuOpen = false; gameOpen = false; g_emuUsb = false;
@@ -870,7 +850,9 @@ static void carePaceTests() {
     lastInteract = millis() - 21000; pumpMs(150);
     ck(screenOff, "20 s untouched on battery: the screen goes off by itself");
     click(233, 330); pumpMs(150);
-    ck(!screenOff, "a touch wakes it");
+    ck(screenOff, "a touch does not wake it");
+    { extern bool g_emuPwr; g_emuPwr = true; pumpMs(400); }
+    ck(!screenOff, "PWR wakes it");
     g_emuUsb = true; lastInteract = millis() - 60000; pumpMs(150);
     ck(!screenOff, "plugged in: it stays on");
     g_emuUsb = false; gScreenTimeout = 0; lastInteract = millis() - 600000; pumpMs(150);
@@ -1154,7 +1136,6 @@ int main() {
   galleryTests();
   tuneTests();
   clock24Tests();
-  tapWakeTests();
   moonRepro();
   idleWrapTest();
   standbyTests();
