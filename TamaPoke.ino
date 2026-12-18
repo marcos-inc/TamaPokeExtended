@@ -5618,8 +5618,6 @@ void render() {
     drawBathDuck();
     drawShine();
     drawWeather();
-    drawEvents();
-    drawSeasonDecor();
     drawPoops();
     drawSweep();
     drawLightsOff();
@@ -5640,8 +5638,6 @@ void render() {
     drawBathDuck();
     drawShine();
     drawWeather();
-    drawEvents();
-    drawSeasonDecor();
     drawPoops();
     drawSweep();
     drawLightsOff();
@@ -5967,13 +5963,6 @@ static void drawDecorArt(const char *const *rows, int w, int h, int x, int y, in
     }
 }
 
-// light, base and dark shades of one colour, for a prop whose colour varies
-static void decorShades(uint16_t c, uint16_t out[3]) {
-  int r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
-  out[0] = (uint16_t)((((r + 31) / 2) << 11) | (((g + 63) / 2) << 5) | ((b + 31) / 2));
-  out[1] = c;
-  out[2] = (uint16_t)(((r * 2 / 3) << 11) | ((g * 2 / 3) << 5) | (b * 2 / 3));
-}
 
 
 void drawGameScene() {
@@ -9928,7 +9917,7 @@ void drawBattery() {
 
 #define GYMBTN_X (424 - EDGE_SHIFT - 10)
 #ifdef TP_WATCH_LAYOUT
-#define GYMBTN_Y 168    // the watch: higher, clear of the winter snowman and the edge decor below it
+#define GYMBTN_Y 168    // the watch: higher, clear of the edge decor below it
 #else
 #define GYMBTN_Y 233
 #endif
@@ -16920,8 +16909,7 @@ void drawRoom(bool night) {
 
 // ===========================================================================
 // Phase 14: a livelier pet. Its wish floats in a thought cloud beside it, a
-// birthday brings confetti for the day, and the Easter week and the summer
-// festival dress the main screen. The rules live in Pet (wishTick / grantWish,
+// birthday brings confetti for the day. The rules live in Pet (wishTick / grantWish,
 // claimBirthday, eventToday); family_test drives them.
 // ===========================================================================
 
@@ -16970,47 +16958,6 @@ void drawBirthday() {
   uiText(UIF_SMALL, CX - w / 2 + 46, 132, b, UI_INK, 0);
 }
 
-
-void drawEvents() {
-  if (pet.isEgg() || pet.sceneryPick == SCENERY_ROOM) return;
-  EventId e = pet.eventToday();
-  uint32_t now = millis();
-  if (e == EVENT_EASTER) {                                    // eggs hidden in the grass
-    static const int16_t EX[5] = { 70, 150, 318, 396, 230 };
-    static const uint16_t EC[5] = { C565(0xf0, 0x8a, 0xa4), C565(0x7c, 0xc4, 0xea), C565(0xff, 0xd9, 0x5e), C565(0x8f, 0xd6, 0xb4), C565(0xc0, 0x90, 0xe8) };
-    for (int i = 0; i < 4; i++) {
-      int x = EX[i], y = PET_GROUND - 4 + (i % 2) * 4;
-      uint16_t sh[3];
-      decorShades(EC[i], sh);
-      drawDecorArt(DECOR_EGG, DECOR_EGG_W, DECOR_EGG_H, x - DECOR_EGG_W, y - DECOR_EGG_H - 4, 2, DECOR_EGG_PAL, sh);
-    }
-  } else if (e == EVENT_SUMMER) {                             // a string of lanterns, fireworks at night
-    for (int x = 30; x < 436; x += 4) {
-      float t = (x - 30) / 406.0f;
-      gfx->fillRect(x, 112 + (int)(sinf(t * 3.14159f) * 22), 3, 2, UI_INK);
-    }
-    static const uint16_t LC[3] = { C565(0xe8, 0x50, 0x3a), C565(0xff, 0xcb, 0x05), C565(0xf0, 0x8a, 0xa4) };
-    for (int k = 0; k < 9; k++) {
-      int x = 60 + k * 43;
-      float t = (x - 30) / 406.0f;
-      int y = 120 + (int)(sinf(t * 3.14159f) * 22);
-      uint16_t sh[3];
-      decorShades(LC[k % 3], sh);
-      drawDecorArt(DECOR_LANTERN, DECOR_LANTERN_W, DECOR_LANTERN_H, x - DECOR_LANTERN_W, y - 2, 2, DECOR_LANTERN_PAL, sh);
-    }
-    if (gNight) {
-      uint32_t ph = now % 2400;
-      if (ph < 900) {
-        int fx = 110 + (int)((now / 2400) * 97 % 250), fy = 170 + (int)((now / 2400) * 53 % 40);
-        int r = (int)(ph / 12);
-        for (int a = 0; a < 12; a++) {
-          float ang = a * 0.5236f;
-          gfx->fillCircle(fx + (int)(cosf(ang) * r), fy + (int)(sinf(ang) * r), 2, LC[a % 3]);
-        }
-      }
-    }
-  }
-}
 
 // ===========================================================================
 // Phase 15: the games menu as a grid of six categories, and eight more games.
@@ -19355,8 +19302,7 @@ void drawAwaySign() {
 }
 
 // ===========================================================================
-// Phase 19: the weekly story quest, on the missions panel's second face, and the
-// Halloween and winter decorations on the main screen.
+// Phase 19: the weekly story quest, on the missions panel's second face.
 // ===========================================================================
 
 void renderQuest() {
@@ -19387,23 +19333,6 @@ void renderQuest() {
   if (pet.questStep < QUEST_STEPS && !pet.questStepReady())
     uiTextFit(UIF_TINY, CX, uiMidY(UIF_TINY, PANEL_Y + 276, 22), T(S_QUEST_NEXT_DAY), UI_TRACK_TEXT, 1, PANEL_W - 60);
   gfx->flush();
-}
-
-void drawSeasonDecor() {
-  if (pet.isEgg() || pet.sceneryPick == SCENERY_ROOM) return;
-  EventId e = pet.eventToday();
-  if (e == EVENT_HALLOWEEN) {                              // pumpkins in the grass, a little ghost
-    for (int k = 0; k < 2; k++) {
-      int x = k ? 392 : 74;
-      drawDecorArt(DECOR_PUMPKIN, DECOR_PUMPKIN_W, DECOR_PUMPKIN_H, x - DECOR_PUMPKIN_W, PET_GROUND - 2 * DECOR_PUMPKIN_H + 4,
-                   2, DECOR_PUMPKIN_PAL);
-    }
-    int gy = 170 + (int)(sinf(millis() * 0.002f) * 10);
-    drawDecorArt(DECOR_GHOST, DECOR_GHOST_W, DECOR_GHOST_H, 96 - DECOR_GHOST_W, gy - DECOR_GHOST_H, 2, DECOR_GHOST_PAL);
-  } else if (e == EVENT_WINTER) {                          // a snowman beside the creature, clear of the badge button
-    drawDecorArt(DECOR_SNOWMAN, DECOR_SNOWMAN_W, DECOR_SNOWMAN_H, 352 - DECOR_SNOWMAN_W, PET_GROUND - 2 * DECOR_SNOWMAN_H + 6,
-                 2, DECOR_SNOWMAN_PAL);
-  }
 }
 
 // ===========================================================================
