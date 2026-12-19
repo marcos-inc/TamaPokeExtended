@@ -249,12 +249,17 @@ others, or a correction too large to trust, is refused and changes nothing.
 New game and `WIPE` keep it; the serial `TCAL` prints it and `TCAL RESET` clears it.
 
 **Motion (tilt) test and level.** The page after Touch, **Motion**, shows the
-accelerometer live: a bubble level and the raw x / y / z readings, so a direction
+accelerometer live: a bubble level and the x / y / z readings, so a direction
 that never registers is easy to spot. **SET LEVEL** (with the ball lying flat)
 saves that position as level for every tilt game; **AUTO**, the default, takes level
 as however the ball sits when each game starts. The **TILT** pill steps the tilt
 sensitivity LOW / NORMAL / HIGH. A ball held on its edge or at an angle is refused.
-New game and `WIPE` keep it; the serial `LEVEL` prints it and `LEVEL RESET` clears it.
+Below it, three toggles fix a sensor mounted differently: **SWAP XY** exchanges the
+two axes, then **MIRROR X** and **MIRROR Y** reverse either one. The x / y readings and
+the bubble show the axes as the games will see them, so tilt the ball right and
+forward and flip toggles until the bubble follows. A saved level stays valid when they
+change. New game and `WIPE` keep all of it; the serial `LEVEL` prints it and
+`LEVEL RESET` clears it.
 
 ## 📖 More
 

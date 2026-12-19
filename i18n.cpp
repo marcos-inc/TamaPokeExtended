@@ -173,7 +173,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "TACTIL", "Toca donde sea: la cruz marca el toque", "CALIBRAR", "RESTABLECER", "Toca el centro de cada punto", "Calibrado", "Toques irregulares: repite",
     // Settings > Motion (tilt level and sensitivity)
-    "MOVIMIENTO", "Deja la bola plana y pulsa NIVELAR", "NIVELAR", "AUTO", "Nivel guardado", "Nivel: al empezar cada juego", "No esta plana: prueba otra vez", "INCLINACION", "BAJA", "NORMAL", "ALTA", },
+    "MOVIMIENTO", "Deja la bola plana y pulsa NIVELAR", "NIVELAR", "AUTO", "Nivel guardado", "Nivel: al empezar cada juego", "No esta plana: prueba otra vez", "INCLINACION", "BAJA", "NORMAL", "ALTA", "CAMBIA XY", "ESPEJO X", "ESPEJO Y", },
   // ---------------- EN ----------------
   {
     "Evolving!", "Yum yum!", "It likes it!", "It's hungry!", "Needs a bath!",
@@ -341,7 +341,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "TOUCH", "Tap anywhere: the cross shows where it lands", "CALIBRATE", "RESET", "Tap the centre of each dot", "Calibrated", "Uneven taps: try again",
     // Settings > Motion (tilt level and sensitivity)
-    "MOTION", "Lay the ball flat, then SET LEVEL", "SET LEVEL", "AUTO", "Level saved", "Level: as each game starts", "Not flat: try again", "TILT", "LOW", "NORMAL", "HIGH", },
+    "MOTION", "Lay the ball flat, then SET LEVEL", "SET LEVEL", "AUTO", "Level saved", "Level: as each game starts", "Not flat: try again", "TILT", "LOW", "NORMAL", "HIGH", "SWAP XY", "MIRROR X", "MIRROR Y", },
   // ---------------- FR ----------------
   {
     "Il evolue!", "Miam miam!", "Il aime ca!", "Il a faim!", "Besoin d'un bain!",
@@ -508,7 +508,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "TACTILE", "Touche: la croix montre le point", "CALIBRER", "REMETTRE", "Touche le centre de chaque point", "Calibre", "Touches irregulieres: recommence",
     // Settings > Motion (tilt level and sensitivity)
-    "MOUVEMENT", "Pose la boule a plat, puis NIVEAU", "NIVEAU", "AUTO", "Niveau enregistre", "Niveau: au debut de chaque jeu", "Pas a plat: recommence", "INCLINAISON", "FAIBLE", "NORMALE", "FORTE", },
+    "MOUVEMENT", "Pose la boule a plat, puis NIVEAU", "NIVEAU", "AUTO", "Niveau enregistre", "Niveau: au debut de chaque jeu", "Pas a plat: recommence", "INCLINAISON", "FAIBLE", "NORMALE", "FORTE", "INVERSER XY", "MIROIR X", "MIROIR Y", },
   // ---------------- DE ----------------
   {
     "Entwickelt sich!", "Mampf mampf!", "Gefaellt ihm!", "Hat Hunger!", "Braucht ein Bad!",
@@ -675,7 +675,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "TOUCH", "Tippe: das Kreuz zeigt den Treffer", "KALIBRIEREN", "ZURUCKSETZEN", "Tippe jeden Punkt mittig an", "Kalibriert", "Ungleichmassig: nochmal",
     // Settings > Motion (tilt level and sensitivity)
-    "BEWEGUNG", "Kugel flach hinlegen, dann NIVEAU", "NIVEAU", "AUTO", "Niveau gespeichert", "Niveau: bei jedem Spielstart", "Nicht flach: nochmal", "NEIGUNG", "NIEDRIG", "NORMAL", "HOCH", },
+    "BEWEGUNG", "Kugel flach hinlegen, dann NIVEAU", "NIVEAU", "AUTO", "Niveau gespeichert", "Niveau: bei jedem Spielstart", "Nicht flach: nochmal", "NEIGUNG", "NIEDRIG", "NORMAL", "HOCH", "XY TAUSCH", "SPIEGEL X", "SPIEGEL Y", },
   // ---------------- IT ----------------
   {
     "Si evolve!", "Gnam gnam!", "Gli piace!", "Ha fame!", "Vuole un bagno!",
@@ -842,7 +842,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "TOCCO", "Tocca: la croce mostra il punto", "CALIBRA", "RIPRISTINA", "Tocca il centro di ogni punto", "Calibrato", "Tocchi irregolari: riprova",
     // Settings > Motion (tilt level and sensitivity)
-    "MOVIMENTO", "Appoggia la palla piatta, poi LIVELLA", "LIVELLA", "AUTO", "Livello salvato", "Livello: all'inizio di ogni gioco", "Non e piatta: riprova", "INCLINAZIONE", "BASSA", "NORMALE", "ALTA", },
+    "MOVIMENTO", "Appoggia la palla piatta, poi LIVELLA", "LIVELLA", "AUTO", "Livello salvato", "Livello: all'inizio di ogni gioco", "Non e piatta: riprova", "INCLINAZIONE", "BASSA", "NORMALE", "ALTA", "SCAMBIA XY", "SPECCHIO X", "SPECCHIO Y", },
   // ---------------- PT ----------------
   {
     "Evoluindo!", "Nham nham!", "Ele gosta!", "Esta com fome!", "Precisa de banho!",
@@ -1009,7 +1009,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "TOQUE", "Toque: a cruz mostra o ponto", "CALIBRAR", "REPOR", "Toque no centro de cada ponto", "Calibrado", "Toques irregulares: repita",
     // Settings > Motion (tilt level and sensitivity)
-    "MOVIMENTO", "Pouse a bola plana e toque NIVELAR", "NIVELAR", "AUTO", "Nivel guardado", "Nivel: no inicio de cada jogo", "Nao esta plana: repita", "INCLINACAO", "BAIXA", "NORMAL", "ALTA", },
+    "MOVIMENTO", "Pouse a bola plana e toque NIVELAR", "NIVELAR", "AUTO", "Nivel guardado", "Nivel: no inicio de cada jogo", "Nao esta plana: repita", "INCLINACAO", "BAIXA", "NORMAL", "ALTA", "TROCA XY", "ESPELHO X", "ESPELHO Y", },
   // ---------------- ZH (simplified) ----------------
   // The only rows allowed non-ASCII: glyphs come from cjkfont.h (tools/gen_cjk.py).
   {
@@ -1178,7 +1178,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "触摸", "点任意处: 十字显示落点", "校准", "重置", "点击每个圆点的中心", "已校准", "点击不均匀: 请重试",
     // Settings > Motion (tilt level and sensitivity)
-    "体感", "把球平放, 然后点设为水平", "设为水平", "自动", "已保存水平", "水平: 每个游戏开始时", "没有放平: 请重试", "倾斜", "低", "正常", "高", },
+    "体感", "把球平放, 然后点设为水平", "设为水平", "自动", "已保存水平", "水平: 每个游戏开始时", "没有放平: 请重试", "倾斜", "低", "正常", "高", "交换XY", "镜像X", "镜像Y", },
   // ---------------- KO ----------------
   {
     "진화 중!", "냠냠!", "좋아해요!", "배고파요!", "목욕이 필요해요!",
@@ -1346,7 +1346,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // Settings > Touch (calibration)
     "터치", "아무 곳이나 터치: 십자로 표시", "보정", "초기화", "각 점의 중앙을 터치", "보정 완료", "터치가 고르지 않음: 다시",
     // Settings > Motion (tilt level and sensitivity)
-    "모션", "공을 평평하게 두고 수평 설정", "수평 설정", "자동", "수평 저장됨", "수평: 게임 시작할 때마다", "평평하지 않음: 다시", "기울기", "낮음", "보통", "높음", },
+    "모션", "공을 평평하게 두고 수평 설정", "수평 설정", "자동", "수평 저장됨", "수평: 게임 시작할 때마다", "평평하지 않음: 다시", "기울기", "낮음", "보통", "높음", "XY 교환", "X 반전", "Y 반전", },
 };
 
 // Medal names in their three lengths [language][medal].

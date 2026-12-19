@@ -409,10 +409,23 @@ bool gLevelSet = false;                    // a level was saved
 float gLevelX = 0, gLevelY = 0;            // the sample taken when it was
 uint8_t gTiltSens = 1;                     // 0 low, 1 normal, 2 high
 const float TILT_GAIN[3] = { 0.6f, 1.0f, 1.6f };
+// How the sensor sits on this board, as bits: swap X and Y first, then mirror either. gAccX/Y,
+// the saved level and gAccX0/Y0 all stay in the sensor's raw frame, and the orientation is
+// applied to the DIFFERENCE, so changing it never invalidates a saved level.
+#define ORIENT_SWAP 1
+#define ORIENT_MIRX 2
+#define ORIENT_MIRY 4
+uint8_t gTiltOrient = 0;
+// a raw-frame tilt (dx, dy) as the games see it. Every tilt reader goes through here.
+void tiltOrient(float dx, float dy, float &x, float &y) {
+  if (gTiltOrient & ORIENT_SWAP) { const float t = dx; dx = dy; dy = t; }
+  x = (gTiltOrient & ORIENT_MIRX) ? -dx : dx;
+  y = (gTiltOrient & ORIENT_MIRY) ? -dy : dy;
+}
 // the tilt since the game began, with a small dead zone so a board resting on its stand stays still
 static float tiltAxis(float v) { return (fabsf(v) < 0.04f ? 0 : v - (v > 0 ? 0.04f : -0.04f)) * TILT_GAIN[gTiltSens % 3]; }
-static float tiltX() { return tiltAxis(gAccX - gAccX0); }
-static float tiltY() { return tiltAxis(gAccY - gAccY0); }
+static float tiltX() { float x, y; tiltOrient(gAccX - gAccX0, gAccY - gAccY0, x, y); return tiltAxis(x); }
+static float tiltY() { float x, y; tiltOrient(gAccX - gAccX0, gAccY - gAccY0, x, y); return tiltAxis(y); }
 void motionLoad();   // Settings > Motion, further down
 // Where "level" is for a tilt game about to start. Every tilt game asks this one function.
 void tiltZero() {
@@ -1799,8 +1812,9 @@ void handleSerial() {
     Serial.println("DONE");
   } else if (line == "LEVEL" || line == "LEVEL RESET") {
     if (line == "LEVEL RESET") motionReset();
-    Serial.printf("level %s x=%.3f y=%.3f sens=%u acc=%.3f %.3f %.3f\n", gLevelSet ? "saved" : "auto", gLevelX, gLevelY,
-                  gTiltSens, gAccX, gAccY, gAccZ);
+    Serial.printf("level %s x=%.3f y=%.3f sens=%u swap=%d mirx=%d miry=%d acc=%.3f %.3f %.3f\n", gLevelSet ? "saved" : "auto",
+                  gLevelX, gLevelY, gTiltSens, (gTiltOrient & ORIENT_SWAP) != 0, (gTiltOrient & ORIENT_MIRX) != 0,
+                  (gTiltOrient & ORIENT_MIRY) != 0, gAccX, gAccY, gAccZ);
     Serial.println("DONE");
   } else if (line == "TCAL" || line == "TCAL RESET") {
     // the way back from a bad calibration that does not need the panel
@@ -15354,6 +15368,7 @@ void motionLoad() {
   gLevelSet = mp.getUChar("set", 0) != 0;
   gLevelX = mp.getFloat("lx", 0); gLevelY = mp.getFloat("ly", 0);
   gTiltSens = mp.getUChar("sens", 1);
+  gTiltOrient = mp.getUChar("orient", 0) & (ORIENT_SWAP | ORIENT_MIRX | ORIENT_MIRY);
   mp.end();
   if (gTiltSens > 2) gTiltSens = 1;
   if (!(fabsf(gLevelX) <= LEVEL_MAX_G && fabsf(gLevelY) <= LEVEL_MAX_G)) { gLevelSet = false; gLevelX = gLevelY = 0; }   // NaN too
@@ -15365,10 +15380,11 @@ void motionSave() {
   mp.putUChar("set", gLevelSet ? 1 : 0);
   mp.putFloat("lx", gLevelX); mp.putFloat("ly", gLevelY);
   mp.putUChar("sens", gTiltSens);
+  mp.putUChar("orient", gTiltOrient);
   mp.end();
 }
 
-void motionReset() { gLevelSet = false; gLevelX = gLevelY = 0; gTiltSens = 1; motionSave(); }
+void motionReset() { gLevelSet = false; gLevelX = gLevelY = 0; gTiltSens = 1; gTiltOrient = 0; motionSave(); }
 
 // Saves the current sample as level. Refused with no fresh sample, or a ball held at an
 // angle, since a level taken there would make every tilt game lean.
@@ -15381,17 +15397,23 @@ bool motionSetLevel() {
   return ok;
 }
 
-#define MOT_LVL_Y 180          // the bubble level's centre
-#define MOT_LVL_R 40
-#define MOT_BTN_Y 228
-#define MOT_BTN_H 46
+#define MOT_LVL_Y 176          // the bubble level's centre
+#define MOT_LVL_R 36
+#define MOT_BTN_Y 218
+#define MOT_BTN_H 40
 #define MOT_SET_X (CX - 152)
 #define MOT_SET_W 180
 #define MOT_AUTO_X (CX + 36)
 #define MOT_AUTO_W 116
-#define MOT_SENS_Y 282
-#define MOT_SENS_H 30
-static_assert(MOT_SENS_Y + MOT_SENS_H + 6 <= SET_DOTS_Y, "the motion rows must stay above the page dots");
+#define MOT_SENS_Y 262
+#define MOT_SENS_H 26
+#define MOT_ORI_Y 293          // the three orientation pills: SWAP XY, MIRROR X, MIRROR Y
+#define MOT_ORI_H 26
+#define MOT_ORI_W 114
+#define MOT_ORI_GAP 6
+#define MOT_ORI_X0 (CX - (3 * MOT_ORI_W + 2 * MOT_ORI_GAP) / 2)
+static_assert(MOT_SENS_Y + MOT_SENS_H <= MOT_ORI_Y - 4, "the tilt pill and the orientation row must not touch");
+static_assert(MOT_ORI_Y + MOT_ORI_H + 6 <= SET_DOTS_Y, "the motion rows must stay above the page dots");
 
 void renderMotionPage() {
   settingsTitle(T(S_MOTION_TITLE));
@@ -15403,17 +15425,22 @@ void renderMotionPage() {
   gfx->fillCircle(CX, MOT_LVL_Y, MOT_LVL_R, UI_WHITE);
   gfx->drawCircle(CX, MOT_LVL_Y, MOT_LVL_R, UI_INK);
   gfx->drawCircle(CX, MOT_LVL_Y, 10, UI_TRACK_TEXT);
-  float bx = gAccX - (gLevelSet ? gLevelX : 0), by = gAccY - (gLevelSet ? gLevelY : 0);
+  float bx, by;
+  tiltOrient(gAccX - (gLevelSet ? gLevelX : 0), gAccY - (gLevelSet ? gLevelY : 0), bx, by);
   int px = (int)(-bx * 160), py = (int)(by * 160);   // the same directions the maze rolls in
   const int lim = MOT_LVL_R - 8;
   const int d2 = px * px + py * py;
   if (d2 > lim * lim) { const float k = lim / sqrtf((float)d2); px = (int)(px * k); py = (int)(py * k); }
   gfx->fillCircle(CX + px, MOT_LVL_Y + py, 7, gAccFresh ? UI_BAR_OK : UI_TRACK_TEXT);
-  // the raw sample beside it, so a direction that never registers shows as a number that never moves
+  // the sample beside it, so a direction that never registers shows as a number that never moves;
+  // x and y as the games see them (after SWAP / MIRROR), so the flags can be checked by eye
   char rv[40];
-  snprintf(rv, sizeof(rv), "x %+.2f", gAccX);
+  float ox, oy;
+  tiltOrient(gAccX, gAccY, ox, oy);
+  ox += 0.0f; oy += 0.0f;   // a mirrored 0 would print as -0.00
+  snprintf(rv, sizeof(rv), "x %+.2f", ox);
   uiText(UIF_TINY, CX - MOT_LVL_R - 10, MOT_LVL_Y - 8, rv, UI_TRACK_TEXT, 2);
-  snprintf(rv, sizeof(rv), "y %+.2f", gAccY);
+  snprintf(rv, sizeof(rv), "y %+.2f", oy);
   uiText(UIF_TINY, CX - MOT_LVL_R - 10, MOT_LVL_Y + 12, rv, UI_TRACK_TEXT, 2);
   snprintf(rv, sizeof(rv), "z %+.2f", gAccZ);
   uiText(UIF_TINY, CX + MOT_LVL_R + 10, MOT_LVL_Y + 2, rv, UI_TRACK_TEXT, 0);
@@ -15430,6 +15457,15 @@ void renderMotionPage() {
   gfx->fillRoundRect(CX - 110, MOT_SENS_Y, 220, MOT_SENS_H, 15, UI_WHITE);
   gfx->drawRoundRect(CX - 110, MOT_SENS_Y, 220, MOT_SENS_H, 15, UI_INK);
   uiTextFit(UIF_SMALL, CX, uiMidY(UIF_SMALL, MOT_SENS_Y, MOT_SENS_H), sl, UI_INK, 1, 200);
+  // orientation: three toggles, filled while on
+  static const StrId ORI[3] = { S_AXIS_SWAP, S_AXIS_MIRX, S_AXIS_MIRY };
+  for (int i = 0; i < 3; i++) {
+    const int ox = MOT_ORI_X0 + i * (MOT_ORI_W + MOT_ORI_GAP);
+    const bool on = gTiltOrient & (1 << i);
+    gfx->fillRoundRect(ox, MOT_ORI_Y, MOT_ORI_W, MOT_ORI_H, 13, on ? UI_BAR_OK : UI_WHITE);
+    gfx->drawRoundRect(ox, MOT_ORI_Y, MOT_ORI_W, MOT_ORI_H, 13, UI_INK);
+    uiTextFit(UIF_TINY, ox + MOT_ORI_W / 2, uiMidY(UIF_TINY, MOT_ORI_Y, MOT_ORI_H), T(ORI[i]), on ? UI_BG_DAY : UI_INK, 1, MOT_ORI_W - 10);
+  }
 }
 
 void motionPageTap(int16_t x, int16_t y) {
@@ -15438,8 +15474,17 @@ void motionPageTap(int16_t x, int16_t y) {
     else if (x >= MOT_AUTO_X && x <= MOT_AUTO_X + MOT_AUTO_W) {
       gLevelSet = false; gLevelX = gLevelY = 0; motionResult = 0; motionSave(); sfxPlay(SFX_TAP);
     }
-  } else if (y >= MOT_SENS_Y - 6 && y <= MOT_SENS_Y + MOT_SENS_H + 6 && x >= CX - 116 && x <= CX + 116) {
+  } else if (y >= MOT_SENS_Y - 4 && y < MOT_ORI_Y - 2 && x >= CX - 116 && x <= CX + 116) {
     gTiltSens = (uint8_t)((gTiltSens + 1) % 3);
+    motionSave();
+    sfxPlay(SFX_TAP);
+  } else if (y >= MOT_ORI_Y - 2 && y <= MOT_ORI_Y + MOT_ORI_H + 2 && x >= MOT_ORI_X0 - 4 &&
+             x < MOT_ORI_X0 + 3 * MOT_ORI_W + 2 * MOT_ORI_GAP + 4) {
+    // the gaps go to the nearer pill, so there are no dead pixels between them
+    int i = (x - MOT_ORI_X0 + MOT_ORI_GAP / 2) / (MOT_ORI_W + MOT_ORI_GAP);
+    if (i < 0) i = 0;
+    if (i > 2) i = 2;
+    gTiltOrient ^= (uint8_t)(1 << i);
     motionSave();
     sfxPlay(SFX_TAP);
   }
