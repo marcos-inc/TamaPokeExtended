@@ -88,26 +88,37 @@ int main(){
     ck(!p.isSick() && p.overfeed == 0, "eating while hungry never counts");
   }
 
-  // --- each pile takes POOP_DRAIN_PER_PILE from CLEAN per tick, on top of the base 1
+  // --- each pile on the floor makes CLEAN fall half as fast again (hygTenths)
   {
-    Pet p; fresh(p, 12);
-    p.fullness = 40;              // not over 40: no new pile can appear mid-test
-    p.hygiene = 80; p.poops = 0; p.dbgTick();
-    ck(p.hygiene == 79, "no poop: CLEAN falls by the base 1");
-    p.fullness = 40; p.hygiene = 80; p.poops = 1; p.dbgTick();
-    ck(p.hygiene == 77, "one pile takes 2 more");
-    p.fullness = 40; p.hygiene = 80; p.poops = 3; p.dbgTick();
-    ck(p.hygiene == 73, "three piles take 6 more");
+    // minutes for CLEAN to lose 10 points with n piles down; fullness held at 15 so no new pile appears
+    auto mins10 = [&](uint8_t n) {
+      Pet p; fresh(p, 12);
+      p.hygiene = 80; p.poops = n;
+      int t = 0;
+      while (p.hygiene > 70 && t < 2000) { p.fullness = 15; p.joy = p.energy = 90; p.poops = n; p.dbgTick(); t++; }
+      return t;
+    };
+    int m0 = mins10(0), m1 = mins10(1), m3 = mins10(3);
+    printf("      10 CLEAN points: clean floor %d min, 1 pile %d, 3 piles %d\n", m0, m1, m3);
+    Pet q; fresh(q, 12);
+    int want = (int)(10 * q.paced(NEED_HYG_T) / 10);
+    ck(m0 >= want - 1 && m0 <= want + 1, "clean floor: one point per paced NEED_HYG_T");
+    ck(m1 * 3 >= m0 * 2 - 3 && m1 * 3 <= m0 * 2 + 3, "one pile: two thirds of the time");
+    ck(m3 * 5 >= m0 * 2 - 5 && m3 * 5 <= m0 * 2 + 5, "three piles: two fifths of the time");
   }
 
-  // --- dirt: 45 minutes with 3 poops gives a cold that needs 2 doses and a bath
+  // --- dirt: COLD_AFTER_MIN (paced) with 3 poops gives a cold that needs 2 doses and a bath
   {
     Pet p; fresh(p, 12);
-    p.poops = 3;
-    for (int i = 0; i < DIRTY_SICK_TICKS - 1; i++) { p.poops = 3; p.fullness = 80; p.dbgTick(); }
-    ck(!p.isSick(), "44 minutes dirty is not yet a cold");
-    p.poops = 3; p.dbgTick();
-    ck(p.sickness == SICK_COLD, "45 minutes is");
+    const int want = (int)p.paced(COLD_AFTER_MIN);
+    int at = -1;
+    for (int t = 1; t <= want * 2 && at < 0; t++) {
+      p.poops = 3; p.fullness = p.joy = p.energy = p.hygiene = 80; p.dbgTick();
+      if (p.isSick()) at = t;
+    }
+    printf("      cold after %d min dirty (want ~%d)\n", at, want);
+    ck(at > 0 && at >= want - want / 20 && at <= want + want / 20, "a cold comes after the paced COLD_AFTER_MIN, not before");
+    ck(p.sickness == SICK_COLD, "and it is a cold");
     ck(p.giveMedicine() == PILL_MORE, "first dose: one more later");
     ck(p.giveMedicine() == PILL_WAIT, "a second dose straight away is too soon");
     p.ageMinutes += COLD_DOSE_GAP_MIN;
@@ -128,6 +139,22 @@ int main(){
       p.dbgTick();
     }
     ck(p.careMistakes == m + 1, "6 h sick = one care mistake");
+  }
+
+  // --- sick, food and joy fall twice as fast; healthy is the companion that proves the drain engaged
+  {
+    auto lost = [&](bool sick, bool joyNotFood) {
+      Pet p; fresh(p, 12);
+      p.fullness = p.joy = 100; p.energy = p.hygiene = 100;
+      p.sickness = sick ? SICK_COLD : SICK_NONE;
+      for (int i = 0; i < 40; i++) { p.poops = 0; p.energy = p.hygiene = 100; if (joyNotFood) p.fullness = 100; p.lastSeenEpoch = atHour(12); p.dbgTick(); }
+      return 100 - (joyNotFood ? p.joy : p.fullness);
+    };
+    int hf = lost(false, false), sf = lost(true, false), hj = lost(false, true), sj = lost(true, true);
+    printf("      40 min: food -%d healthy / -%d sick, joy -%d / -%d\n", hf, sf, hj, sj);
+    ck(hf > 0 && hj > 0, "healthy, food and joy still fall");
+    ck(sf >= hf * 2 - 1 && sf <= hf * 2 + 1, "sick: food falls twice as fast");
+    ck(sj >= hj * 2 - 1 && sj <= hj * 2 + 1, "sick: joy falls twice as fast");
   }
 
   // --- healthy medicine just tastes bad

@@ -30,6 +30,16 @@ inline void sweepTimer(uint32_t &t, uint32_t now) { if (t && (int32_t)(t - now) 
 #define TOUR_EVENTS 11         // the Tournament's events (tourney.h EV_COUNT)
 #define AUTO_CARE_LEVEL 50    // what self-care raises a low need to
 #define AUTO_CARE_FROM 40     // and the level under which it steps in
+// How fast the needs move while it is awake, at the RELAXED pace (the default; Pet::paced() scales them:
+// Normal 60%, Slow 200%). Tenths of a real minute per point; a need loses 85 points from full to the
+// warning beep at 15, so 28 = ~4 h.
+#define NEED_FOOD_T 28        // hungry (15) ~4 h after a full meal
+#define NEED_ENERGY_T 35      // tired ~5 h after waking rested (twice as fast overweight)
+#define NEED_JOY_T 42         // sad ~6 h after a full heart; hungry, dirty, sick, bored or lonely each add
+                              // one more point per step
+#define NEED_HYG_T 42         // dirty ~6 h with a clean floor; each pile on it adds half again
+#define POOP_EVERY_MIN 240    // a pile every ~4 h on average (3-4 a day awake)
+#define COLD_AFTER_MIN 360    // 3 piles or HYG under 15 for ~6 h: a cold
 // The care pace a save starts with when it has none (every save made before the setting existed).
 // 1 = relaxed. The emulator tests build with -DCARE_PACE_DEFAULT=0 so they keep the original rates.
 #ifndef CARE_PACE_DEFAULT
@@ -127,7 +137,7 @@ enum PillResult : uint8_t {
   PILL_NOT_SICK,    // it was healthy: tastes awful
 };
 #define OVERFEED_SICK 3          // binges until a stomachache
-#define DIRTY_SICK_TICKS 45      // minutes dirty (3 poops or HYG<15) until a cold
+#define DIRTY_SICK_TICKS 45      // dirty steps (3 poops or HYG<15) until a cold; a step is COLD_AFTER_MIN/45, paced
 #define SICK_MISTAKE_TICKS 360   // every 6 h left sick = 1 care mistake
 #define COLD_DOSE_GAP_MIN 10     // minutes between the two cold doses
 #define BORED_TICKS 480          // 8 h awake without a minigame
@@ -204,7 +214,6 @@ enum FoodId : uint8_t {
 #define WASH_SHOWER 35           // the quick shower adds this much CLEAN (the bubble bath fills it)
 #define WASH_SCRUB 65            // the sponge game
 #define SWEEP_PER_PILE 10        // the broom: CLEAN for each pile swept
-#define POOP_DRAIN_PER_PILE 2    // CLEAN each pile on the floor takes per tick
 #define BRUSH_PRICE 60           // bought once
 #define NAP_MINUTES 30
 #define SHINE_MS 60000UL         // sparkles after brushing
@@ -879,8 +888,17 @@ public:
   // streak, bond or care mark) and it never cures sickness. Not while asleep, an egg or a ceremony.
   bool pluggedIdle = false;
   void setPlugged(bool idle10) { pluggedIdle = idle10; }
-  uint8_t careEvery() const { return carePace == 1 ? 2 : carePace == 2 ? 4 : 1; }
-  bool careDue() const { return ageMinutes % careEvery() == 0; }
+  // The pace scales every NEED_*_T / POOP_EVERY_MIN / COLD_AFTER_MIN, which are written for Relaxed:
+  // Normal takes 60% of the time, Slow twice as long.
+  uint8_t paceTenths() const { return carePace == 1 ? 10 : carePace == 2 ? 20 : 6; }
+  uint32_t paced(uint32_t v) const { uint32_t r = v * paceTenths() / 10; return r ? r : 1; }
+  // Tenths of a minute per hygiene point: each pile on the floor makes it half as fast again.
+  uint32_t hygTenths() const { return paced(NEED_HYG_T) * 2 / (2 + poops); }
+  // The needs clock: minutes the needs have run. Not saved and not ageMinutes, which a revived
+  // companion stops; a reboot only shifts the phase of the next point.
+  uint32_t needMin = 0;
+  // true on the minutes a need moving one point every `tenths` tenths of a minute drops
+  static bool needDue(uint32_t m, uint32_t tenths) { return m && (m * 10) / tenths != ((m - 1) * 10) / tenths; }
   // The Tournament (the Stadium, see tourney.h): the best mark per event (hundredths; tenths of a
   // second in the long races), the medals, and the day of the last daily gold bonus.
   uint16_t tourBest[TOUR_EVENTS] = { 0 };

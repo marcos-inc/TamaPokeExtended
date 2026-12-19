@@ -17,16 +17,20 @@ A quick reference to how the game really works (values straight from the code).
 
 ### The four stats (0–100)
 Needs: **FOOD**, **JOY**, **ENE** (energy), **HYG** (hygiene). Start 80 / 80 / 80 / 100.
-While **awake**, per minute:
+While **awake**, each need falls one point at a time on its own clock. The times
+below are from full (100) to the warning beep (15), at the three **Care pace**
+settings (SETTINGS > CARE). Relaxed is the default; Normal takes 60 % of the time,
+Slow twice as long (`NEED_*_T`, `POOP_EVERY_MIN`, `COLD_AFTER_MIN` in `pet.h`).
 
-| Stat | Drain/min | Notes |
-|---|---|---|
-| FOOD | −2 | |
-| ENE | −1 | −1 extra if overweight (weight > 50 → sluggish) |
-| HYG | −1 | **−4 more per poop** on screen (max 3 poops) |
-| JOY | −1 | **−2 extra** if FOOD < 30, **−2 extra** if HYG < 30 |
+| | Normal | **Relaxed** | Slow | Notes |
+|---|---|---|---|---|
+| FOOD low | ~2 h 15 m | **~4 h** | ~8 h | |
+| ENE low | ~3 h | **~5 h** | ~10 h | twice as fast if overweight (weight > 50) |
+| JOY low | ~3 h 30 m | **~6 h** | ~12 h | one point more per step for each of: FOOD < 30, HYG < 30, sick, bored, lonely |
+| HYG low | ~3 h 30 m | **~6 h** | ~12 h | each poop on screen makes it half as fast again (max 3 poops) |
+| a poop | every ~2 h 25 m | **every ~4 h** | every ~8 h | on average, only while FOOD > 15 |
+| a cold | ~3 h 35 m | **~6 h** | ~12 h | of 3 poops or HYG < 15 in a row |
 
-- ~**15 %/min** chance to poop (only if FOOD > 40). Poops tank hygiene fast.
 - **Care slip-up** = letting any stat hit **≤ 10** (60-min cooldown so it counts once).
   Each slip-up **delays evolution by 1 level** and cools the bond by 1.
 
@@ -78,8 +82,8 @@ Stat gains still stop at the IV ceiling (`trMaxFor`), like the trainers.
 ### Fun Pack: sickness and statuses
 - 🤢 **Stomachache:** feeding at FOOD ≥ 90 adds 1 to an overeating count (candy
   adds 2); at **3** it is sick. The count drops by 1 every 30 min.
-- 🤧 **Cold:** 3 poops or HYG < 15 for **45 min in a row**.
-- **While sick:** −1 FOOD and −1 JOY extra per minute, sad, a germ beside it,
+- 🤧 **Cold:** 3 poops or HYG < 15 for **~6 h in a row** at the Relaxed pace (see the table above).
+- **While sick:** FOOD and JOY fall twice as fast, sad, a germ beside it,
   and TRAIN, the minigames and gym fights are refused. Every **6 h** left sick
   is one care mistake. Never fatal on its own.
 - 💊 **Medicine** (MEDICINE row of the food menu): a stomachache needs **1 dose**;
@@ -92,7 +96,7 @@ Stat gains still stop at the IV ceiling (`trMaxFor`), like the trainers.
   the light off, so it then sleeps properly.
 - 😠 **Grumpy:** woken after **30+ min** asleep with the light on: −15 JOY, ENE
   capped at 70, and minigame JOY is halved until it plays once.
-- 😐 **Bored:** **8 h** awake without any minigame: −1 JOY extra per minute.
+- 😐 **Bored:** **8 h** awake without any minigame: JOY falls twice as fast.
 
 ### Coins and daily missions
 Two round buttons at the top of the main screen: **missions** (left, with a red
@@ -813,7 +817,7 @@ If one bottoms out it counts as a *slip-up*.
   "Train strength" button opens the bag).
 - **Settings** (menu row): clock, sound + volume, brightness, language, about (swipe
   left/right between the pages). On the clock page the **12 h / 24 h** pill switches the
-  time on the main screen and on that page between 1:05 PM and 13:05; it is kept. The **C / F** pill beside it shows the weather in Celsius or Fahrenheit. The third pill shows the **date** (day/month): tap it to set the day, month and year by hand with the - and + buttons, then **OK** (for a ball that never sees Wi-Fi). On the brightness page the **Tap wake** pill chooses what wakes a dark screen: ON (the default) = a touch or the PWR button, OFF = only the PWR button, so a ball in a pocket cannot light up by itself; it is kept. The **Care** page (after Parents, before About) has the rows below, among them **Care pace** (Normal, Relaxed, Slow) sets how fast food, energy, poop, hygiene and joy move while the Pokemon is awake, also for the time the ball was off (Normal is the original speed; Relaxed, the default, is half as fast; Slow a quarter, so a meal is needed about every 1.5-2 h and 3 h); **Screen-off saver** (ON by default) saves battery while the screen is off: the chip runs slower, and on battery (never on USB) it also sleeps between short wake-ups while the accelerometer's own buffer keeps the step samples, so steps are still counted. A touch (if Tap wake is on) or the PWR button wakes it at once. **Standby clock:** when the ball is plugged in (USB) and nobody has touched it for 90 seconds, the screen turns into a big clock with the weekday and date, the weather outside (when the Wi-Fi sync has it) and the companion on a black background; it moves a few pixels every minute so nothing burns in. A touch brings the pet screen back (that touch does nothing else). On battery there is no standby clock. **Battery:** the percentage on battery comes from a LiPo discharge curve over a smoothed voltage and only goes down while discharging; if the battery is nearly flat (under 3.30 V for 30 seconds, not charging) the ball saves the Pokemon and powers itself off instead of being cut mid-save. **Self-care:** plugged in and untouched for 10 minutes, the Pokemon quietly sees to itself, one need a minute: when food, hygiene (or two piles), energy or joy is under 40 it goes back up to 50. It does not count as your care and does not cure sickness. Swipe down = the **player card**.
+  time on the main screen and on that page between 1:05 PM and 13:05; it is kept. The **C / F** pill beside it shows the weather in Celsius or Fahrenheit. The third pill shows the **date** (day/month): tap it to set the day, month and year by hand with the - and + buttons, then **OK** (for a ball that never sees Wi-Fi). On the brightness page the **Tap wake** pill chooses what wakes a dark screen: ON (the default) = a touch or the PWR button, OFF = only the PWR button, so a ball in a pocket cannot light up by itself; it is kept. The **Care** page (after Parents, before About) has the rows below, among them **Care pace** (Normal, Relaxed, Slow) sets how fast food, energy, poop, hygiene and joy move while the Pokemon is awake, also for the time the ball was off (Relaxed, the default: hungry about every 4 h, sad every 6 h, a poop every ~4 h; Normal takes 60 % of that, Slow twice as long; see "The four stats"); **Screen-off saver** (ON by default) saves battery while the screen is off: the chip runs slower, and on battery (never on USB) it also sleeps between short wake-ups while the accelerometer's own buffer keeps the step samples, so steps are still counted. A touch (if Tap wake is on) or the PWR button wakes it at once. **Standby clock:** when the ball is plugged in (USB) and nobody has touched it for 90 seconds, the screen turns into a big clock with the weekday and date, the weather outside (when the Wi-Fi sync has it) and the companion on a black background; it moves a few pixels every minute so nothing burns in. A touch brings the pet screen back (that touch does nothing else). On battery there is no standby clock. **Battery:** the percentage on battery comes from a LiPo discharge curve over a smoothed voltage and only goes down while discharging; if the battery is nearly flat (under 3.30 V for 30 seconds, not charging) the ball saves the Pokemon and powers itself off instead of being cut mid-save. **Self-care:** plugged in and untouched for 10 minutes, the Pokemon quietly sees to itself, one need a minute: when food, hygiene (or two piles), energy or joy is under 40 it goes back up to 50. It does not count as your care and does not cure sickness. Swipe down = the **player card**.
 - Long press (3 s) on the creature = **release** dialog.
 
 **Physical PWR button:** short = screen on/off · long (4 s) = full power-off
