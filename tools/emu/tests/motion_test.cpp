@@ -9,6 +9,9 @@
 //   * HIGH steers further than LOW over the same time
 //   * SET LEVEL refuses a ball held on its edge or at an angle, and with no sample
 //   * it survives New game and WIPE; AUTO and LEVEL RESET undo it
+//   * SWAP XY / MIRROR X / MIRROR Y each toggle from their own pill, are saved, and steer
+//     the GAMES: a ball tilted only on the sensor's y moves nothing until SWAP is on, and
+//     MIRROR X turns the paddle round. A saved level stays valid across a change.
 #include "Arduino.h"
 #include "Arduino_GFX_Library.h"
 #include "Preferences.h"
@@ -29,7 +32,7 @@ void wipeGame(bool); void motionLoad(); void startFunPackGame(uint8_t g);
 extern Pet pet;
 extern Arduino_Canvas *gfx;
 extern bool clockOpen, gAccFresh, gLevelSet, fpOpen, brkServing;
-extern uint8_t settingsPage, dimStage, gTiltSens, motionResult;
+extern uint8_t settingsPage, dimStage, gTiltSens, motionResult, gTiltOrient;
 extern uint32_t fpOverUntil;
 extern float gAccX, gAccY, gAccZ, gLevelX, gLevelY, brkPad, rllX, rllY, rllVX, rllVY, rllHX[4], rllHY[4];
 
@@ -38,8 +41,11 @@ static void ck(bool ok,const char*w){printf("%s  %s\n",ok?"PASS":"FAIL",w); if(!
 #define SET_MOTION 12
 #define SET_X (233 - 152 + 90)
 #define AUTO_X (233 + 36 + 58)
-#define BTN_Y (228 + 23)
-#define SENS_Y (282 + 15)
+#define BTN_Y (218 + 20)
+#define SENS_Y (262 + 13)
+#define ORI_Y (293 + 13)
+#define ORI_W 114
+#define ORI_X(i) (233 - (3 * ORI_W + 2 * 6) / 2 + (i) * (ORI_W + 6) + ORI_W / 2)
 
 static void pump(int n){ for(int i=0;i<n;i++){ std::this_thread::sleep_for(std::chrono::milliseconds(30)); loop(); } }
 static void tap(int x,int y){ dimStage=0; g_touchX=x; g_touchY=y; g_touchDown=true; emuFireInterrupt(); pump(2); g_touchDown=false; emuFireInterrupt(); pump(3); }
@@ -54,8 +60,8 @@ static void readyPet(){
 static void lie(float x,float y,float z){ gAccX=x; gAccY=y; gAccZ=z; gAccFresh=true; }
 static void endGame(){ fpOpen=false; fpOverUntil=0; clockOpen=false; pump(1); }
 // how far Brick Bash's paddle travels in ~0.4 s with the ball resting at x tilt
-static float paddleDrift(float x){
-  readyPet(); clockOpen=false; lie(x,0,0.97f);
+static float paddleDrift(float x, float y=0){
+  readyPet(); clockOpen=false; lie(x,y,0.97f);
   startFunPackGame(MINI_BRICK);
   float p0=brkPad; pump(14); float d=brkPad-p0; endGame(); return d;
 }
@@ -101,6 +107,30 @@ int main(){
   ck(hi > lo * 2 && lo > 1, "HIGH steers more than twice as far as LOW, and LOW still steers");
   openPage(); tap(233, SENS_Y); ck(gTiltSens==1, "and back to NORMAL");
 
+  // orientation: the board Mike has reads its tilt on the other axis
+  ck(gTiltOrient==0, "a fresh device has no orientation flags");
+  ck(fabsf(paddleDrift(0, 0.2f)) < 1, "no flags: a tilt on the sensor's y does not move the paddle (an x game)");
+  openPage(); tap(ORI_X(0), ORI_Y);
+  ck(gTiltOrient==1, "the SWAP XY pill turns swap on, and only swap");
+  const float swapped=paddleDrift(0, 0.2f);
+  ck(swapped < -20, "SWAP: the same y tilt now steers the paddle, the way x used to");
+  ck(fabsf(paddleDrift(0.2f, 0)) < 1, "and the sensor's x no longer does");
+  openPage(); tap(ORI_X(1), ORI_Y);
+  ck(gTiltOrient==3, "MIRROR X adds to swap");
+  ck(paddleDrift(0, 0.2f) > 20, "MIRROR X turns the paddle round");
+  openPage(); tap(ORI_X(2), ORI_Y);
+  ck(gTiltOrient==7, "MIRROR Y adds too");
+  gTiltOrient=0; motionLoad();
+  ck(gTiltOrient==7, "all three are saved");
+  ck(gLevelSet && fabsf(gLevelX-0.01f)<1e-4f, "and changing them kept the saved level");
+  openPage(); tap(ORI_X(2)-ORI_W/2-5, ORI_Y);   // the gap between MIRROR X and MIRROR Y, 1 px from X
+  ck(gTiltOrient==5, "a tap in a gap goes to the nearer pill");
+  tap(ORI_X(1), ORI_Y); ck(gTiltOrient==7, "(MIRROR X on again)");
+  tap(ORI_X(2), ORI_Y); tap(ORI_X(0), ORI_Y); tap(ORI_X(1), ORI_Y);
+  ck(gTiltOrient==0, "and each pill turns its own flag back off");
+  ck(gTiltSens==1, "(no orientation tap stepped the tilt pill)");
+  openPage(); gfx->frameReady=false; render(); ck(gfx->frameReady, "the page still flushes with the new row");
+
   // refusals: on its edge, at an angle, no sample yet -- the saved level stays
   const float keepX=gLevelX;
   openPage(); lie(0.9f,0.1f,0.3f); tap(SET_X, BTN_Y);
@@ -123,10 +153,10 @@ int main(){
   openPage(); tap(AUTO_X, BTN_Y);
   ck(!gLevelSet, "AUTO goes back to levelling as each game starts");
   motionLoad(); ck(!gLevelSet, "and saves that");
-  openPage(); lie(0,0,1); tap(SET_X, BTN_Y); tap(233, SENS_Y);
-  ck(gLevelSet && gTiltSens==2, "(set again)");
+  openPage(); lie(0,0,1); tap(SET_X, BTN_Y); tap(233, SENS_Y); tap(ORI_X(0), ORI_Y);
+  ck(gLevelSet && gTiltSens==2 && gTiltOrient==1, "(set again)");
   serial("LEVEL RESET"); motionLoad();
-  ck(!gLevelSet && gTiltSens==1, "LEVEL RESET on the console clears both");
+  ck(!gLevelSet && gTiltSens==1 && gTiltOrient==0, "LEVEL RESET on the console clears all three");
 
   printf("\n%s (%d failed)\n", bad?"FAILED":"ALL PASSED", bad);
   return bad?1:0;
