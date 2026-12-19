@@ -177,17 +177,17 @@ void Pet::syncClock(uint32_t nowEpoch) {
       if (ageMinutes % 3 == 0) hygiene = dropTo(hygiene, 1, 45);
       continue;
     }
-    if (careDue()) {                         // the care pace slows the awake needs here too
-      fullness = dropTo(fullness, 2, 15);
-      energy = dropTo(energy, 1, 15);
-      hygiene = dropTo(hygiene, 1, 15);
-      joy = dropTo(joy, 1, 15);
-    }
+    // awake while switched off: the same paced needs as live, but never below 15
+    needMin++;
+    if (needDue(needMin, paced(NEED_FOOD_T))) fullness = dropTo(fullness, 1, 15);
+    if (needDue(needMin, paced(NEED_ENERGY_T))) energy = dropTo(energy, 1, 15);
+    if (needDue(needMin, hygTenths())) hygiene = dropTo(hygiene, 1, 15);
+    if (needDue(needMin, paced(NEED_JOY_T))) joy = dropTo(joy, 1, 15);
     if (boredTicks < 0xFFFF) boredTicks++;  // nobody played with it meanwhile
   }
   if (!isEgg()) {
     if (!sleeping) {  // does not get dirty while sleeping
-      uint8_t p = poops + mins / (240u * careEvery());
+      uint8_t p = poops + mins / paced(POOP_EVERY_MIN);
       poops = p > 3 ? 3 : p;
     }
     // evolution is NOT applied offline: it is left ready and the user triggers it
@@ -246,12 +246,13 @@ void Pet::tick() {
     pendingSave = true;
   }
   if (wearingSet() >= 0 && ageMinutes % 20 == 0) joy = clamp100(joy + 1);   // dressed up: cheerful
-  if (isLonely() && ageMinutes % 2 == 0) joy = dropTo(joy, 1, 20);   // lonely: it misses you
+  if (!sleeping) needMin++;   // the needs clock (see Pet::needMin)
+  if (isLonely() && needDue(needMin, paced(NEED_JOY_T))) joy = dropTo(joy, 1, 20);   // lonely: it misses you
 
 
   // sleep is rest: energy recovers and needs fall MUCH
   // slower than awake and with a floor (wakes up asking for some cuddling, not at
-  // zero, with no mistakes or runaways). awake: food -2/min, hyg/joy -1/min.
+  // zero, with no mistakes or runaways). awake: see NEED_*_T in pet.h.
   // Weight is still burned and rest counts toward DEF (see defTick).
   if (sleeping) {
     energy = clamp100(energy + (lightOn ? 3 : (hasDecorOut(DEC_BED) ? 7 : 6)));   // light on: badly; a bed: better
@@ -281,26 +282,23 @@ void Pet::tick() {
 
   if (ageMinutes % MINUTES_PER_LEVEL == 0) sfxPlay(SFX_LEVEL);  // levelled up (awake)
 
-  // The needs (food, energy, poop, hygiene, joy) move only on every Nth minute, N set
-  // by the care pace (1 = as always, 2 relaxed, 4 slow); everything else ticks as before.
-  const bool careNow = careDue();
-  if (careNow) {
-    fullness = clamp100(fullness - 2);
+  // The needs move one point at a time, each on its own interval (NEED_*_T, scaled by the
+  // care pace); everything else ticks every minute as before.
+  if (needDue(needMin, paced(NEED_FOOD_T))) fullness = clamp100(fullness - 1);
+  if (needDue(needMin, paced(NEED_ENERGY_T))) {
     energy = clamp100(energy - 1);
-    if (fullness > 40 && poops < 3 && random(100) < 15) poops++;
-
-    hygiene = clamp100(hygiene - 1 - POOP_DRAIN_PER_PILE * poops);
-    // overweight makes it lazy: energy falls twice as fast
-    if (weight > 50) energy = clamp100(energy - 1);
+    if (weight > 50) energy = clamp100(energy - 1);   // overweight makes it lazy: twice as fast
   }
+  if (fullness > 15 && poops < 3 && random((long)paced(POOP_EVERY_MIN)) == 0) poops++;   // an empty belly does not
+  if (needDue(needMin, hygTenths())) hygiene = clamp100(hygiene - 1);
   if (weight > 0 && ageMinutes % 3 == 0) weight--;
 
   defTick(false);  // calm forges defence
 
-  if (careNow) {
+  if (needDue(needMin, paced(NEED_JOY_T))) {
     int dJoy = -1;
-    if (fullness < 30) dJoy -= 2;
-    if (hygiene < 30) dJoy -= 2;
+    if (fullness < 30) dJoy--;
+    if (hygiene < 30) dJoy--;
     joy = clamp100(joy + dJoy);
   }
 
@@ -1951,7 +1949,7 @@ void Pet::statusTick() {
   if (ageMinutes % 30 == 0 && overfeed) overfeed--;
   // dirty for too long -> a cold
   if (poops >= 3 || hygiene < 15) {
-    if (dirtyTicks < 255) dirtyTicks++;
+    if (dirtyTicks < 255 && needDue(needMin, paced(COLD_AFTER_MIN * 10 / DIRTY_SICK_TICKS))) dirtyTicks++;
     if (dirtyTicks >= DIRTY_SICK_TICKS && !isSick()) {
       sickness = SICK_COLD;
       sickTicks = 0;
@@ -1960,13 +1958,13 @@ void Pet::statusTick() {
   } else {
     dirtyTicks = 0;
   }
-  if (isSick()) {
-    fullness = clamp100((int)fullness - 1);
-    joy = clamp100((int)joy - 1);
+  if (isSick()) {   // sick: food and joy fall twice as fast
+    if (needDue(needMin, paced(NEED_FOOD_T))) fullness = clamp100((int)fullness - 1);
+    if (needDue(needMin, paced(NEED_JOY_T))) joy = clamp100((int)joy - 1);
     if (++sickTicks % SICK_MISTAKE_TICKS == 0) careMistakes++;
   }
   if (boredTicks < 0xFFFF && (!toyOut() || ageMinutes % 2 == 0)) boredTicks++;   // a toy keeps it company
-  if (isBored()) joy = clamp100((int)joy - 1);
+  if (isBored() && needDue(needMin, paced(NEED_JOY_T))) joy = clamp100((int)joy - 1);
 }
 
 // Left alone in the evening with the screen on, it nods off by itself -- with

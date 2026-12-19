@@ -757,19 +757,62 @@ static void stadiumTests() {
 }
 
 static void carePaceTests() {
-  // awake needs: 20 minutes of ticks from a full belly
-  auto after20 = [&](uint8_t pace, bool sleep) {
+  // awake needs: minutes from full until a need reaches the beep level (15), per pace
+  auto minsTo15 = [&](uint8_t pace, int which) {   // 0 food, 1 energy, 2 joy, 3 hygiene
     readyPet();
     pet.carePace = pace;
     pet.fullness = 100; pet.energy = 100; pet.hygiene = 100; pet.joy = 100;
-    pet.sleeping = sleep; pet.lightOn = false;
-    for (int i = 0; i < 20; i++) pet.dbgTick();
-    return (int)pet.fullness;
+    pet.sleeping = false; pet.lightOn = false; pet.weight = 0;
+    pet.sickness = SICK_NONE; pet.boredTicks = 0; pet.lastCareEpoch = 0;
+    for (int t = 1; t < 24 * 60; t++) {
+      // hold the others high (they feed into joy) and the floor clean
+      pet.poops = 0;
+      if (which != 0) pet.fullness = 100;
+      if (which != 1) pet.energy = 100;
+      if (which != 2) pet.joy = 100;
+      if (which != 3) pet.hygiene = 100;
+      pet.boredTicks = 0;
+      pet.dbgTick();
+      uint8_t v = which == 0 ? pet.fullness : which == 1 ? pet.energy : which == 2 ? pet.joy : pet.hygiene;
+      if (v <= 15) return t;
+    }
+    return -1;
   };
-  ck(after20(0, false) == 60, "normal pace: food falls 2 a minute, as always (100 -> 60 in 20 min)");
-  ck(after20(1, false) == 80, "relaxed pace: half as fast (100 -> 80)");
-  ck(after20(2, false) == 90, "slow pace: a quarter as fast (100 -> 90)");
-  int s0 = after20(0, true), s2 = after20(2, true);
+  static const char *NEED[4] = { "food", "energy", "joy", "hygiene" };
+  static const int RELAXED_MIN[4] = { 240, 300, 360, 360 };   // what the owner asked for (2026-12-19)
+  for (int w = 0; w < 4; w++) {
+    int n = minsTo15(0, w), r = minsTo15(1, w), s = minsTo15(2, w);
+    printf("      %s low after: normal %dm relaxed %dm slow %dm\n", NEED[w], n, r, s);
+    char m[96];
+    snprintf(m, sizeof m, "relaxed: %s low after ~%d min", NEED[w], RELAXED_MIN[w]);
+    ck(r >= RELAXED_MIN[w] * 9 / 10 && r <= RELAXED_MIN[w] * 11 / 10, m);
+    snprintf(m, sizeof m, "normal: %s at ~60%% of relaxed, slow at ~2x", NEED[w]);
+    ck(n * 10 >= r * 55 / 10 && n * 10 <= r * 65 / 10 && s >= r * 19 / 10 && s <= r * 21 / 10, m);
+  }
+  // poop: piles a day awake, counted over a long run from a fed belly
+  auto pilesPerDay = [&](uint8_t pace) {
+    readyPet();
+    pet.carePace = pace;
+    int piles = 0;
+    for (int t = 0; t < 20 * 24 * 60; t++) {
+      pet.fullness = pet.energy = pet.joy = pet.hygiene = 100; pet.sleeping = false; pet.boredTicks = 0;
+      pet.poops = 0;
+      pet.dbgTick();
+      piles += pet.poops;
+    }
+    return piles / 20.0f;
+  };
+  float pn = pilesPerDay(0), pr = pilesPerDay(1), ps = pilesPerDay(2);
+  printf("      piles per 24 h awake: normal %.1f relaxed %.1f slow %.1f\n", pn, pr, ps);
+  ck(pr >= 4.5f && pr <= 7.5f, "relaxed: a pile every ~4 h awake (3-4 in a waking day)");
+  ck(pn > pr && pr > ps, "and the pace orders it");
+  int s0 = 0, s2 = 0;
+  for (int k = 0; k < 2; k++) {
+    readyPet(); pet.carePace = k ? 2 : 0;
+    pet.fullness = 100; pet.energy = 50; pet.hygiene = 100; pet.joy = 100; pet.sleeping = true; pet.lightOn = false;
+    for (int i = 0; i < 60; i++) pet.dbgTick();
+    (k ? s2 : s0) = pet.fullness;
+  }
   ck(s0 == s2, "asleep, the pace changes nothing");
 
   // away for an hour: the same pace applies to the catch-up
